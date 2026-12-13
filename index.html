@@ -376,7 +376,7 @@ function auth(code,p){code=(code||'').trim();if(BL[DID])return{err:'Wrong code o
  if(code===PW.ac)return H(p)===PW.s?{role:'s',name:'admin'}:{err:'Wrong code or password'};
  const e=E.find(x=>x.code===code);return e&&e.pw===p?{role:'e',name:e.name}:{err:'Wrong code or password'}}
 function loginDlg(){return new Promise(res=>{const cd=el('input',{placeholder:'Engineer code (leave empty for the Contracts & invoices password)'}),pw=el('input',{type:'password',placeholder:'Password'}),err=el('div',{class:'err'});[cd,pw].forEach(i=>i.style.cssText='width:100%;margin:6px 0');let o;const done=v=>{o.remove();res(v)};
- const go=()=>{const r=auth(cd.value,pw.value);if(r.err){err.textContent=r.err;return}S={role:r.role,name:r.name};beat();done(true)};
+ const go=()=>{const r=auth(cd.value,pw.value);if(r.err){err.textContent=r.err;return}S={role:r.role,name:r.name};beat();done(true);setTimeout(()=>{try{sync()}catch(e){}},50)};
  o=el('div',{id:'ov'},el('div',{class:'dlg'},el('b',{},'Login'),el('div',{class:'mu',style:'font-size:12px'},'Sign in with your account code and password. Every update is recorded under your name. Leave the code empty to use the Contracts & invoices password.'),cd,pw,err,
   el('div',{class:'bar'},el('button',{class:'b',onclick:go},'Login'),el('button',{class:'b',style:'background:var(--mu)',onclick:()=>done(false)},'Cancel'))));
  [cd,pw].forEach(i=>i.onkeydown=e=>{if(e.key==='Enter')go();if(e.key==='Escape')done(false)});document.body.append(o);cd.focus()})}
@@ -393,16 +393,20 @@ function editLog(key,title){const a=HS[key]||[],by={};a.forEach(x=>(by[x.u]=by[x
   ...(accts.length?accts.map(([u,l])=>el('div',{style:'border-top:1px solid var(--bd);margin-top:8px;padding-top:6px'},el('b',{},u),...l.slice().reverse().map(x=>el('div',{style:'font-size:13px;margin:4px 0'},el('div',{class:'mu'},fm(x.t)),...x.ch.map(([f,p,q])=>el('div',{},f+': ',el('s',{class:'mu'},p||'—'),' → ',el('b',{},q||'—'))))))):[el('p',{},'No edits recorded yet.')]),el('div',{class:'bar'},el('button',{class:'b',onclick:()=>o.remove()},'Close'))));document.body.append(o)}
 const hBtn=(key,title)=>S&&S.role==='s'?el('button',{class:'b ib',style:'background:var(--mu)',title:'Edit history (Super admin only)',onclick:()=>editLog(key,title)},'🕘'):'';
 function beat(){try{const p=JSON.parse(localStorage.getItem('mps_presence')||'{}'),n=Date.now();for(const k in p)if(n-p[k].t>30000)delete p[k];p[SID]={n:S?S.name:'',t:n};localStorage.setItem('mps_presence',JSON.stringify(p));return p}catch(e){return{}}}
-let DEVNAME='';try{DEVNAME=localStorage.getItem('mps_devname')||''}catch(e){}
-const guessDev=()=>{const u=navigator.userAgent,os=/Windows/.test(u)?'Windows':/Android/.test(u)?'Android':/iPhone|iPad/.test(u)?'iOS':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'Device',br=/Edg\//.test(u)?'Edge':/Chrome\//.test(u)?'Chrome':/Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'Browser';return os+' '+br};
-function devDlg(first){const i=el('input',{value:DEVNAME||guessDev(),style:'width:100%;margin:8px 0'});let o;const done=()=>{const v=i.value.trim()||guessDev();DEVNAME=v;try{localStorage.setItem('mps_devname',v)}catch(e){}o.remove();render();sync()};
- o=el('div',{id:'ov'},el('div',{class:'dlg'},el('b',{},'Name of this device'),el('div',{class:'mu',style:'font-size:12px'},'Shown to the other people who are online (for example: Adel – Office PC).'),i,el('div',{class:'bar'},el('button',{class:'b',onclick:done},'Save'),first?'':el('button',{class:'b',style:'background:var(--mu)',onclick:()=>o.remove()},'Cancel'))));i.onkeydown=e=>{if(e.key==='Enter')done()};document.body.append(o);i.focus();i.select()}
-if(!DEVNAME)setTimeout(()=>devDlg(true),400);
-function presEl(){const adm=!!S&&S.role==='s',row=(nm,dev,did,mine)=>el('div',{style:'display:flex;gap:6px;align-items:center;flex-wrap:wrap'},el('span',{},'● '+nm+(dev?' — '+dev:'')+(mine?' (you)':'')),
+let DN={};try{DN=JSON.parse(localStorage.getItem('mps_dn'))||{}}catch(e){}
+const persistDN=()=>{try{localStorage.setItem('mps_dn',JSON.stringify(DN))}catch(e){}};
+let DEVMODEL='';
+const guessDev=()=>{const u=navigator.userAgent,os=/Windows/.test(u)?'Windows':/Android/.test(u)?'Android':/iPhone|iPad/.test(u)?'iOS':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'Device',br=/Edg\//.test(u)?'Edge':/Chrome\//.test(u)?'Chrome':/Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'Browser';return(DEVMODEL?DEVMODEL+' · ':'')+os+' '+br+' · '+DID.slice(0,4).toUpperCase()};
+try{if(navigator.userAgentData&&navigator.userAgentData.getHighEntropyValues)navigator.userAgentData.getHighEntropyValues(['model']).then(v=>{if(v.model)DEVMODEL=v.model}).catch(()=>{})}catch(e){}
+const devName=()=>DN[DID]||guessDev();
+function presEl(){const adm=!!S&&S.role==='s',
+ row=(nm,dev,did,mine)=>el('div',{style:'display:flex;gap:6px;align-items:center;flex-wrap:wrap'},el('span',{},'● '+nm+(dev?' — '+dev:'')+(mine?' (you)':'')),
+  adm&&did?el('button',{class:'b ib',style:'background:var(--mu);font-size:11px;padding:2px 6px',title:'Give this device its real name',onclick:()=>{const v=prompt('Real name of this device (for example: Adel – Office PC)',DN[did]||dev);if(v===null)return;if(v.trim())DN[did]=v.trim();else delete DN[did];persistDN();sync();render()}},'✎'):'',
   adm&&did&&did!==DID?el('button',{class:'b ib',style:'background:'+(BL[did]?'var(--ok)':'var(--rd)')+';font-size:11px;padding:2px 6px',title:BL[did]?'Allow this device again':'Stop this device from logging in or editing (it will not be told)',onclick:()=>{if(BL[did])delete BL[did];else BL[did]=1;persistBL();sync();render()}},BL[did]?'Undo':'Reject'):'',adm&&did&&BL[did]?el('span',{style:'font-size:11px;color:var(--rd)'},'rejected'):'');
- if(isNet()){const l=netOk?online:[];return el('div',{id:'pres',class:'mu',style:'font-size:12px;margin-top:10px;padding:0 8px'},el('b',{},netOk?'Online now ('+l.length+')':'Offline'),...l.map(x=>{const p=String(x.name||'').split('\u241f');return row(p[0]||'Viewer',p[1]||'',p[2]||'',x.id===SID)}),el('button',{class:'lnk',style:'font-size:11px;background:none;border:0;cursor:pointer;padding:2px 0',onclick:()=>devDlg(false)},'This device: '+(DEVNAME||'?')+' ✎'))}
+ if(isNet()){const l=netOk?online:[],by=new Map();l.forEach(x=>{const p=String(x.name||'').split('\u241f'),did=p[2]||x.id,cur=by.get(did)||{nm:'',dev:'',did,mine:false};if(p[0]&&p[0]!=='Viewer')cur.nm=p[0];else if(!cur.nm)cur.nm='Viewer';cur.dev=DN[did]||p[1]||'';cur.mine=cur.mine||did===DID;by.set(did,cur)});
+  const gl=[...by.values()];return el('div',{id:'pres',class:'mu',style:'font-size:12px;margin-top:10px;padding:0 8px'},el('b',{},netOk?'Online now ('+gl.length+')':'Offline'),...gl.map(x=>row(x.nm,x.dev,x.did,x.mine)))}
  const p=beat(),nm=Object.entries(p).filter(([k,v])=>v.n).map(([k,v])=>[v.n,k===SID]);
- return el('div',{id:'pres',class:'mu',style:'font-size:12px;margin-top:10px;padding:0 8px'},el('b',{},'Online now'),...(nm.length?nm:[['—',false]]).map(([n,m])=>row(n,DEVNAME,'',m)),el('div',{style:'font-size:10px'},'(this browser only — connect to a server to see other devices)'),el('button',{class:'lnk',style:'font-size:11px;background:none;border:0;cursor:pointer;padding:2px 0',onclick:()=>devDlg(false)},'This device: '+(DEVNAME||'?')+' ✎'))}
+ return el('div',{id:'pres',class:'mu',style:'font-size:12px;margin-top:10px;padding:0 8px'},el('b',{},'Online now'),...(nm.length?nm:[['—',false]]).map(([n,m])=>row(n,devName(),'',m)),el('div',{style:'font-size:10px'},'(this browser only — connect to a server to see other devices)'))}
 setInterval(()=>{const o=$('#pres');if(o&&o.replaceWith)o.replaceWith(presEl())},10000);
 const LB=(t,n)=>el('label',{class:'fl'},t,n);
 function pwPage(){const a=$('#app');a.replaceChildren();const p1=el('input',{type:'password'}),p2=el('input',{type:'password'}),ac=el('input',{value:PW.ac,size:6});
@@ -677,9 +681,9 @@ const send=(table,rows)=>api(NC.mode==='supabase'?table+'?on_conflict='+(table==
 async function pull(from){const out=[];for(let off=0;;off+=500){
   const q=NC.mode==='supabase'?'records?select=*&order=updated_at,coll,id&limit=500&offset='+off+(from?'&updated_at=gte.'+encodeURIComponent(from):''):'records?limit=500&offset='+off+(from?'&since='+encodeURIComponent(from):'');
   const p=await api(q);out.push(...p);if(p.length<500)return out}}
-function localMap(){const m={};Object.entries(V).forEach(([k,v])=>m['visits|'+k]=v);C.forEach(c=>m['contracts|'+c.id]=c);D.forEach(d=>m['devices|'+d.id]=d);E.forEach(x=>m['engineers|'+x.name]=x);m['settings|admin']={s:PW.s,ac:PW.ac,kp:PW.kp||''};m['settings|blocked']={ids:BL};Object.keys(HS).forEach(k=>m['history|'+k]={a:HS[k]});return m}
+function localMap(){const m={};Object.entries(V).forEach(([k,v])=>m['visits|'+k]=v);C.forEach(c=>m['contracts|'+c.id]=c);D.forEach(d=>m['devices|'+d.id]=d);E.forEach(x=>m['engineers|'+x.name]=x);m['settings|admin']={s:PW.s,ac:PW.ac,kp:PW.kp||''};m['settings|blocked']={ids:BL};m['settings|devnames']={n:DN};Object.keys(HS).forEach(k=>m['history|'+k]={a:HS[k]});return m}
 function applyRow(r){if(r.coll==='engineers'&&r.data)migratePerm(r.data);const put=(a,key)=>{const i=a.findIndex(x=>x[key]===r.id);if(r.deleted){if(i>=0)a.splice(i,1)}else if(i>=0)a[i]=r.data;else a.push(r.data)};
- if(r.coll==='visits'){if(r.deleted)delete V[r.id];else V[r.id]=r.data}else if(r.coll==='contracts')put(C,'id');else if(r.coll==='devices')put(D,'id');else if(r.coll==='engineers')put(E,'name');else if(r.coll==='history'){if(!r.deleted&&r.data&&r.data.a)HS[r.id]=r.data.a}else if(r.coll==='settings'&&!r.deleted){if(r.id==='blocked')BL=r.data.ids||{};else Object.assign(PW,r.data)}}
+ if(r.coll==='visits'){if(r.deleted)delete V[r.id];else V[r.id]=r.data}else if(r.coll==='contracts')put(C,'id');else if(r.coll==='devices')put(D,'id');else if(r.coll==='engineers')put(E,'name');else if(r.coll==='history'){if(!r.deleted&&r.data&&r.data.a)HS[r.id]=r.data.a}else if(r.coll==='settings'&&!r.deleted){if(r.id==='blocked')BL=r.data.ids||{};else if(r.id==='devnames')DN=r.data.n||{};else Object.assign(PW,r.data)}}
 async function pushLocal(){const m=localMap(),rows=[],row=(k,data,del)=>{const i=k.indexOf('|');return{coll:k.slice(0,i),id:k.slice(i+1),data,deleted:del}};
  for(const k in m)if(NB[k]!==stab(m[k]))rows.push(row(k,m[k],false));
  for(const k in NB)if(!(k in m))rows.push(row(k,{},true));
@@ -696,9 +700,9 @@ async function sync(){if(!isNet()||busy)return;busy=true;try{
   if(r.updated_at>since)since=r.updated_at}
  if(first&&!rows.length){if(NC.allowSeed){await pushLocal();since=new Date(0).toISOString();NC.allowSeed=false;localStorage.setItem(NK,JSON.stringify(NC))}else{netOk=true;netMsg='Connected — the server is empty. Waiting for the admin to upload the data.';busy=false;return}}
  if(BL[DID]&&S&&S.role!=='s'){S=null;DR={};STG={};ed=null;dEd=null;dirtyView=true}
- if(changed){C.sort((a,b)=>a.id.localeCompare(b.id));[persist,persistC,persistD,persistE,persistP,persistH,persistBL].forEach(f=>f());dirtyView=true}
+ if(changed){C.sort((a,b)=>a.id.localeCompare(b.id));[persist,persistC,persistD,persistE,persistP,persistH,persistBL,persistDN].forEach(f=>f());dirtyView=true}
  saveBase();
- await send('presence',[{id:SID,name:[S?S.name:'Viewer',DEVNAME,DID].join('\u241f'),seen:new Date().toISOString()}]);
+ await send('presence',[{id:SID,name:[S?S.name:'Viewer',devName(),DID].join('\u241f'),seen:new Date().toISOString()}]);
  online=await api(NC.mode==='supabase'?'presence?select=*&seen=gte.'+encodeURIComponent(new Date(Date.now()-60000).toISOString()):'presence');
  netOk=true;netMsg='Connected, last sync '+new Date().toLocaleTimeString()
  }catch(e){netOk=false;netMsg='Not connected: '+e.message}
@@ -745,7 +749,7 @@ function render0(){const nv=$('#nav');if((tab==='pw'||tab==='eng')&&!can('admin'
  const it=(t,l,x)=>el('button',{class:(tab===t?'on':'')+(x?' '+x:''),onclick:()=>{tab=t;if(t==='sit'){sel=null;dEd=null}render()}},l),MT=['con','vis','sit','sum','dash'];
  nv.replaceChildren(el('button',{class:'grp'+(MT.includes(tab)?' on2':''),onclick:()=>{mOpen=!mOpen;render()}},(mOpen?'▾ ':'▸ ')+'Maintenance'),...(mOpen?[it('con','Contracts','sub'),it('vis','Maintenance Schedule','sub'),it('sit','Sites Information','sub'),it('sum','Site Summary','sub'),it('dash','Dashboard','sub')]:[]),it('ooc','معاينات مواقع (Site Surveys)','grp'),el('hr'),el('button',{class:tab==='net'?'on':'',onclick:openNet},'Network settings'),
   ...(S?[el('div',{class:'mu',style:'padding:2px 8px;font-size:12px'},'👤 '+S.name+' — '+roleText()),...(can('admin')?[it('pw','Change password'),it('eng','Engineers & codes')]:[]),
-   el('button',{onclick:()=>{DR={};STG={};netOpen=false;S=null;ed=null;dEd=null;beat();render()}},'Log out')]:[el('button',{class:'lgn',onclick:()=>login()},'Login')]),presEl());
+   el('button',{onclick:()=>{DR={};STG={};netOpen=false;S=null;ed=null;dEd=null;beat();render();setTimeout(()=>{try{sync()}catch(e){}},50)}},'Log out')]:[el('button',{class:'lgn',onclick:()=>login()},'Login')]),presEl());
  if(!C.length&&tab!=='net'){$('#app').replaceChildren(el('div',{id:'msg'},'No contracts loaded yet.'));return}
  ({ooc:oocPage,dash,sum:summary,vis:visits,con:contracts,sit:sites,pw:pwPage,eng:engPage,net:netPage})[tab]();const ap=$('#app'),pt=PT[tab];if(pt&&ap.prepend)ap.prepend(el('div',{class:'ptitle'},pt[0]?el('small',{},pt[0]+' ›'):'',el('h1',{},pt[1])));hdr();alertBar()}
 const KEY='mps_maintenance_visits_v1';
