@@ -160,13 +160,16 @@ function rn(c){if(c.rcount)return c.rcount;if(!c.fcd||!c.start||!c.end||c.start<
 function legacyNo(c,k){if(c.hist&&c.hist.some(t=>k>=t.start.slice(0,7)&&k<=t.end.slice(0,7)))return 0;if(!rn(c)||!FR[c.freq])return 0;const s=FR[c.freq][0],o=edate(c.start,-12),ks=k+'-01';if(ks<o||ks>=c.start)return 0;
  const d=(+k.slice(0,4))*12+ +k.slice(5)-((+o.slice(0,4))*12+ +o.slice(5,7));return d%s===0?Math.floor(d/s)+1:0}
 const atOf=(r,inn)=>{const t=inn?(r.sat2||r.updated2):(r.sat||r.updated);if(!t)return td;const d=new Date(t),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())};
+function advRange(c,k){let prev=null;for(let i=1;i<=12;i++){const m=addm(k,-i);if(due(c,m)){prev=m;break}}
+ const lo=prev?addm(prev,1):(c.start?c.start.slice(0,7):addm(k,-2)),res=[];for(let i=2;i>=1;i--){const m=addm(k,-i);if(m>=lo&&m<k)res.push(m)}res.prev=prev;return res}
+function advOk(c,q,r){return!!(r.status==='Advance'&&r.date&&!check({c,k:q,in:false},{status:'Advance',date:r.date,tech:r.tech},atOf(r,false)))}
 function shiftOk(c,p,r){return!!(r.status==='Shift'&&r.date&&!check({c,k:p,in:false},{status:'Shift',date:r.date,tech:r.tech},atOf(r,false)))}
 function shiftOkOld(c,p,r){const f=FR[c.freq];return!!(f&&f[2]&&r.status==='Shift'&&r.date&&r.date.slice(0,7)===addm(p,1)&&+r.date.slice(8)<=(f[1]||31))}
 const isExp=c=>!!c.hold||(cstat(c)==='EXPIRED'&&c.stop!=='N');const expLast=(a,b)=>isExp(a)-isExp(b);
 const ctag=c=>{const s=cstat(c);return el('span',{class:'tg '+({ACTIVE:'ACTIVE','EXPIRING SOON':'SOON',EXPIRED:'EXPIRED',STOPPED:'EXPIRED'}[s]||'OPEN')},s||'—')};
 function rowsFor(k){const out=[],EK=Object.keys(V).filter(x=>x.includes('~E~')).map(x=>{const m=x.split('~E~');return{key:x,cid:m[0],k:m[1].slice(0,7)}});const p=addm(k,-1);
- C.forEach(c=>{if(due(c,k))out.push({c,k,id:c.id+'_'+k,r:V[c.id+'_'+k]||{},in:false});else{const ln=legacyNo(c,k);if(ln)out.push({c,k,id:c.id+'~L~'+k,r:V[c.id+'~L~'+k]||{},in:false,lg:true,n:ln})}
-  const pr=V[c.id+'_'+p];if(pr&&shiftOk(c,p,pr)&&pr.date.slice(0,7)===k&&due(c,p))out.push({c,k,id:c.id+'_'+p,r:pr,in:true,from:p});EK.forEach(x=>{if(x.cid===c.id&&x.k===k)out.push({c,k,id:x.key,r:V[x.key],in:false,em:true})})});return out}
+ C.forEach(c=>{if(due(c,k)){const rr=V[c.id+'_'+k]||{};if(!advOk(c,k,rr))out.push({c,k,id:c.id+'_'+k,r:rr,in:false})}else{const ln=legacyNo(c,k);if(ln)out.push({c,k,id:c.id+'~L~'+k,r:V[c.id+'~L~'+k]||{},in:false,lg:true,n:ln})}
+  const pr=V[c.id+'_'+p];if(pr&&shiftOk(c,p,pr)&&pr.date.slice(0,7)===k&&due(c,p))out.push({c,k,id:c.id+'_'+p,r:pr,in:true,from:p});[addm(k,1),addm(k,2)].forEach(q=>{const ar=V[c.id+'_'+q];if(ar&&advOk(c,q,ar)&&ar.date.slice(0,7)===k&&due(c,q))out.push({c,k,id:c.id+'_'+q,r:ar,in:true,from:q,adv:true})});EK.forEach(x=>{if(x.cid===c.id&&x.k===k)out.push({c,k,id:x.key,r:V[x.key],in:false,em:true})})});return out}
 const ENG0=[{'name': 'ahmed A. Tawab', 'code': '01', 'pw': 'gh88b8u', 'pc': false, 'pf': false}, {'name': 'malak rezk', 'code': '02', 'pw': '79uhrqy', 'pc': false, 'pf': false}, {'name': 'peter victor', 'code': '03', 'pw': '5ztk4mb', 'pc': false, 'pf': false}, {'name': 'sameh mofied', 'code': '04', 'pw': '3ngmv4s', 'pc': false, 'pf': false}, {'name': 'wafik wagdy', 'code': '05', 'pw': 'yqa4by6', 'pc': false, 'pf': false}];
 let E=[];const EK='mps_maintenance_eng_v1',ROLES={s:'Super admin',e:'Engineer'};
 const engNames=()=>E.map(x=>x.name).sort((a,b)=>a.toLowerCase().localeCompare(b.toLowerCase()));
@@ -177,7 +180,7 @@ const me=()=>S?S.name:'';const fmb=(t,b)=>t?fm(t)+(b?' — '+b:''):'—';
 const g=w=>w.in?{st:w.r.st2||'',date:w.r.date2||'',tech:w.r.tech2||'',upd:w.r.updated2||'',by:w.r.by2||''}:{st:w.r.status||'',date:w.r.date||'',tech:w.r.tech||'',upd:w.r.updated||'',by:w.r.by||''};
 const fm=s=>{if(!s)return'—';const d=new Date(s),p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+' '+p(d.getHours())+':'+p(d.getMinutes())};
 const badOf=w=>{const f=g(w);return f.st?check(w,{status:f.st,date:f.date,tech:f.tech},atOf(w.r,w.in)):''};
-function state(w){if(w.lg)return'LEGACY';if(w.em){const f=g(w);if(!badOf(w)){if(f.st==='Done'&&f.date&&f.tech)return'DONE';if(f.st==='Scheduled')return'SCHED';if(f.st==='Postponed')return'POST'}return'EMERGENCY'}const f=g(w);if(!badOf(w)){if(f.st==='Done'&&f.date&&f.tech)return'DONE';if(!w.in&&f.st==='Shift'&&f.date)return'MOVED';if(f.st==='Scheduled')return'SCHED';if(f.st==='Postponed')return'POST'}return isExp(w.c)?'EXPIRED':(alarm(w.k)||'OPEN')}
+function state(w){if(w.lg)return'LEGACY';if(w.em){const f=g(w);if(!badOf(w)){if(f.st==='Done'&&f.date&&f.tech)return'DONE';if(f.st==='Scheduled')return'SCHED';if(f.st==='Postponed')return'POST'}return'EMERGENCY'}const f=g(w);if(!badOf(w)){if(f.st==='Done'&&f.date&&f.tech)return'DONE';if(!w.in&&(f.st==='Shift'||f.st==='Advance')&&f.date)return'MOVED';if(f.st==='Scheduled')return'SCHED';if(f.st==='Postponed')return'POST'}return isExp(w.c)?'EXPIRED':(alarm(w.k)||'OPEN')}
 function noteOf(w){if(w.em){const f=g(w),b=badOf(w);return'Emergency visit – not counted in the contract visits | '+(b||(f.st==='Done'?(f.date&&f.tech?'Completed '+f.date+' by '+f.tech:'Done – please enter the date and the engineer'):f.st||'enter the status, date and engineer'))}
 if(w.lg){const f=g(w),b=badOf(w),base='Legacy contract visit # '+w.n+' – reference only; not counted in the current contract';
   return b?base+' | '+b:f.st==='Done'?base+' | '+(f.date&&f.tech?'Completed '+f.date+' by '+f.tech:'Done – please enter '+[!f.date&&'the date',!f.tech&&'the engineer/technician'].filter(Boolean).join(' and ')):base}
@@ -186,12 +189,16 @@ if(w.lg){const f=g(w),b=badOf(w),base='Legacy contract visit # '+w.n+' – refer
  if(f.st==='Done')return f.date&&f.tech?'Completed '+f.date+' by '+f.tech:'Done – please enter '+[!f.date&&'the date',!f.tech&&'the engineer/technician'].filter(Boolean).join(' and ');
  if(f.st==='Scheduled')return(f.date?'Scheduled for '+f.date+(f.date<td?' (date passed – update status)':''):'SCHEDULED – enter the proposed day (inside '+mlabel(k)+')')+tl;
  if(f.st==='Postponed')return'Postponed within '+mlabel(k)+tl;
+ if(f.st==='Advance'){const ar=advRange(w.c,k);return(f.date?'Advanced to '+mlabel(f.date.slice(0,7))+' – new date '+f.date:'Advance – enter a date inside '+(ar.length?ar.map(mlabel).join(' or '):'an earlier month (none available)'))+tl}
  if(f.st==='Shift')return(f.date?'Shifted to '+mlabel(n)+' – new date '+f.date:'Shift – enter a date in '+mlabel(n)+(fr[1]&&fr[1]<31?' (on or before day '+fr[1]+')':''))+tl;
- return exn||(w.in?'Shifted from '+mlabel(w.from)+' – must be completed this month; it cannot be shifted again'+tl:al)}
+ return exn||(w.in?(w.adv?'Advanced from '+mlabel(w.from)+' – must be completed this month; it cannot be moved again':'Shifted from '+mlabel(w.from)+' – must be completed this month; it cannot be shifted again')+tl:al)}
 function alarm(k){if(k<ALARM)return'';const s=k+'-01',e=eom(k);if(td>e)return'OVERDUE';if(td<s)return'';
  const d=(new Date(e)-new Date(td))/864e5;return d<=URG?'URGENT':'DUE'}
 function cstat(c){if(c.hold)return'STOPPED';if(!c.end)return'';if(c.end<td)return'EXPIRED';const x=new Date(td);x.setMonth(x.getMonth()+EXPM);return x.toISOString().slice(0,10)>=c.end?'EXPIRING SOON':'ACTIVE'}
 function check(w,v,at){at=at||td;const k=w.k,f=FR[w.c.freq]||FR.Monthly,inM=d=>d&&d.slice(0,7)===k;
+ if(v.status==='Advance'){if(w.in)return'ADVANCE REJECTED – this visit was already moved once and cannot be moved again';
+  const al=advRange(w.c,k);if(!al.length)return'ADVANCE REJECTED – no earlier month is available'+(al.prev?': the previous visit of this contract is in '+mlabel(al.prev)+' (a visit can be advanced by 2 months at most, and never into or before the previous visit’s month)':' inside this contract');
+  if(v.date){const e=v.date.slice(0,7);if(!al.includes(e))return'ADVANCE REJECTED – the date must be inside '+al.map(mlabel).join(' or ')+' (at most 2 months earlier, and after the previous visit’s month)'}}
  if(v.status==='Shift'){if(w.in)return'SHIFT REJECTED – this visit was already shifted once and cannot be shifted again';
   if(!f[2])return'SHIFT REJECTED – this maintenance cannot be shifted (monthly visits cannot be done twice in a month) – use Scheduled';
   const n=addm(k,1);if(v.date&&v.date.slice(0,7)!==n)return'SHIFT REJECTED – a visit can only be shifted to the NEXT month ('+mlabel(n)+')';
@@ -231,13 +238,13 @@ function draft(w,p){const k=dk(w),f=g(w),i=gi(w),o=DR[k]||{w,v:{status:f.st,date
  const same=o.v.status===f.st&&o.v.date===f.date&&o.v.tech===f.tech&&o.inv.rel===i.rel&&(o.inv.no||'')===i.no&&(o.inv.col||'')===i.col&&(o.inv.del||'')===i.del&&(o.inv.cf||'')===i.cf&&!fch(o);
  if(same)delete DR[k];else DR[k]=o;render()}
 function errorsOf(o){const w=o.w,v=o.v,f=g(w),e=[],i0=gi(w),P=(c,t)=>{if(!pcol('sched',c))e.push('You have no permission to change: '+t)},moved=v.status!==f.st||v.date!==f.date||v.tech!==f.tech;
- if(v.status!==f.st)P('status','Status');if(v.date!==f.date)P('date','Visit date');if(v.tech!==f.tech)P('tech','Engineer');if(o.inv.rel!==i0.rel)P('irel','Release invoice');if((o.inv.no||'')!==i0.no)P('ino','Invoice number');if((o.inv.col||'')!==i0.col)P('icol','Invoice collected');if((o.inv.del||'')!==i0.del)P('deliv','Report delivered');
+ if(v.status==='Return'&&(f.st==='Done'||filesOf(w,'reps').length||filesOf(w,'invs').length))e.push('This visit cannot return to its original month: it is already Done or has files');if(v.status!==f.st)P('status','Status');if(v.date!==f.date)P('date','Visit date');if(v.tech!==f.tech)P('tech','Engineer');if(o.inv.rel!==i0.rel)P('irel','Release invoice');if((o.inv.no||'')!==i0.no)P('ino','Invoice number');if((o.inv.col||'')!==i0.col)P('icol','Invoice collected');if((o.inv.del||'')!==i0.del)P('deliv','Report delivered');
  const adm0=!!S&&S.role==='s';if((o.inv.cf||'')!==i0.cf&&(o.inv.cf||'')!==''&&!adm0)e.push('Only the Super admin can confirm or reject a report');if(i0.cf==='Yes'&&!adm0&&((o.inv.del||'')!==i0.del||(o.inv.cf||'')!==i0.cf))e.push('This report was confirmed by the admin and is locked');if(o.inv.del==='Yes'&&!filesOf(w,'reps').length)e.push('Upload the report before marking it delivered');
  if(o.files&&o.files.reps&&fch({w,files:{reps:o.files.reps}}))P('report','Report files');if(o.files&&o.files.invs&&fch({w,files:{invs:o.files.invs}}))P('ifile','Invoice files');
  if(moved){const c=check(w,v,v.status===f.st&&v.date===f.date?atOf(w.r,w.in):td);if(c)e.push(c);
   if(!v.status&&(v.date||v.tech))e.push('Choose a status, or clear the date and engineer');
   if(v.status==='Done'&&!v.date)e.push('Done needs the visit date');if(v.status==='Done'&&!v.tech)e.push('Done needs the engineer/technician');
-  if((v.status==='Shift'||v.status==='Scheduled')&&!v.date)e.push(v.status+' needs a date')}
+  if((v.status==='Shift'||v.status==='Scheduled'||v.status==='Advance')&&!v.date)e.push(v.status+' needs a date')}
  if(v.status==='Done'&&o.inv.col==='OK'&&!o.inv.no)e.push('Invoice collected = OK needs the invoice number');
  if(o.files&&(o.files.reps||[]).some(x=>x.nw)&&v.status!=='Done')e.push('A report is attached but the status is not Done');
  if(o.files&&(o.files.invs||[]).some(x=>x.nw)&&!(v.status==='Done'&&o.inv.rel==='OK'))e.push('An invoice file is attached but the invoice is not released (OK)');return e}
@@ -247,6 +254,7 @@ async function saveAll(){if(!U.c){unlock('r').then(()=>render());return false}co
  if(bad.length){const x=el('div',{id:'ov'},el('div',{class:'dlg alertbox'},el('div',{class:'ah'},'Not saved. Correct these errors:'),...bad.map(([w,t])=>el('p',{},el('b',{},sname(w.c)+' ('+mlabel(w.k)+'): '),t)),el('button',{class:'b',onclick:()=>x.remove()},'OK')));document.body.append(x);return false}
  const now=new Date().toISOString();
  try{for(const o of list){const w=o.w,v=o.v,b=V[w.id]||w.r,s=w.in?'2':'',f=g(w),chg=f.st!==v.status||f.date!==v.date,done=v.status==='Done';
+  if(w.adv&&v.status==='Return'){const rec=V[w.id]||{};Object.keys(rec).filter(x=>/2$/.test(x)).forEach(x=>delete rec[x]);rec.status='';rec.date='';rec.tech='';rec.updated=now;rec.by=me();V[w.id]=rec;logH('visits|'+dk(w),[['Visit','Advanced to '+mlabel(w.k),'Returned to '+mlabel(w.from)]]);continue}
   const fi0=gi(w),ch=[['Status',f.st,v.status],['Visit date',f.date,v.date],['Engineer',f.tech,v.tech]];if(done)ch.push(['Release invoice',fi0.rel,o.inv.rel],['Invoice no.',fi0.no,o.inv.no||''],['Invoice collected',fi0.col,o.inv.col||''],['Report delivered',fi0.del,o.inv.del||''],['Admin confirmation',fi0.cf,o.inv.del==='Yes'?(o.inv.cf||''):'']);
   V[w.id]=Object.assign({},b,{[w.in?'st2':'status']:v.status,['date'+s]:v.date,['tech'+s]:v.tech,['sat'+s]:chg?now:(b['sat'+s]||b['updated'+s]||now),['updated'+s]:now,['by'+s]:me()});
   if(done)Object.assign(V[w.id],{['rdel'+s]:o.inv.del||'',['rcf'+s]:o.inv.del==='Yes'?(o.inv.cf||''):'',['irel'+s]:o.inv.rel,['ino'+s]:o.inv.rel==='OK'?o.inv.no:'',['icol'+s]:o.inv.rel==='OK'?(o.inv.col||'PENDING'):''});
@@ -268,7 +276,8 @@ const saveBar=()=>{const n=Object.keys(DR).length;if(!n)return el('span');
 addEventListener('beforeunload',e=>{if(Object.keys(DR).length){e.preventDefault();e.returnValue=''}});
 const lk=c=>U.c?c:el('span',{class:'lk',title:'Login to edit',onclick:async()=>{if(await unlock('r'))render()}},c,el('i'));
 function visitRow(w){const st=state(w),c=w.c,f=g(w),ex=isExp(c),bd=badOf(w),eng=!!S&&S.role!=='s',cs=cstat(c);
- const Ss=el('select',{},(w.lg?['','Done']:w.em?['','Done','Scheduled']:['','Done','Scheduled','Shift']).concat((g(w).st==='Postponed'||(DR[dk(w)]&&DR[dk(w)].v.status==='Postponed'))?['Postponed']:[]).map(o=>el('option',{value:o},o||'— Not selected —')));const dr=DR[dk(w)],dv=dr?dr.v:{status:f.st,date:f.date,tech:f.tech};Ss.value=dv.status;
+ const Ss=el('select',{},(w.lg?['','Done']:w.em?['','Done','Scheduled']:w.in?['','Done','Scheduled'].concat(w.adv?['Return']:[]):['','Done','Scheduled','Shift','Advance']).concat((g(w).st==='Postponed'||(DR[dk(w)]&&DR[dk(w)].v.status==='Postponed'))?['Postponed']:[])
+ .map(o=>el('option',{value:o},o===''?'— Not selected —':o==='Return'?'↩ Return to '+mlabel(w.from):o)));const dr=DR[dk(w)],dv=dr?dr.v:{status:f.st,date:f.date,tech:f.tech};Ss.value=dv.status;
  const Dd=el('input',{type:'date',value:dv.date}),Tt=(()=>{const names=engNames(),TS=[],wrap=el('div',{style:'display:flex;flex-direction:column;gap:4px;min-width:150px'});
  const mk=(val,first)=>{const to=['',...names];if(val&&!to.includes(val))to.push(val);const x=el('select',{},to.map(o=>el('option',{value:o},o||'— Not selected —')));x.value=val;x.disabled=!pcol('sched','tech')||!own(w)||ex||(eng&&first);x.onchange=()=>go();TS.push(x);wrap.append(x);return x};
  const cur=tl(dv.tech);if(cur.length)cur.forEach((n,i)=>mk(n,i===0));else mk('',true);
@@ -571,7 +580,8 @@ function histL(c){const o=[];Object.entries(V).forEach(([id,r])=>{if(!id.startsW
  if(r.status==='Done'&&!check({c,k,in:false},{status:'Done',date:r.date,tech:r.tech}))o.push({m:k,date:r.date,tech:r.tech,reps:getReps(r,false,id),upd:r.updated,by:r.by,lg:true,n:legacyNo(c,k)})});return o}
 function hist(c){const out=[];Object.entries(V).forEach(([id,r])=>{if(!id.startsWith(c.id+'_'))return;const k=id.slice(c.id.length+1);
  if(r.status==='Done'&&!check({c,k,in:false},{status:'Done',date:r.date,tech:r.tech}))out.push({m:k,date:r.date,tech:r.tech,reps:getReps(r,false,id),inv:{rel:r.irel||'',no:r.ino||'',col:r.icol||''},files:getF(r,false,'invs',id),upd:r.updated,by:r.by});
- if(r.st2==='Done'&&shiftOk(c,k,r)&&!check({c,k:addm(k,1),in:true},{status:'Done',date:r.date2,tech:r.tech2}))out.push({m:addm(k,1),date:r.date2,tech:r.tech2,reps:getReps(r,true,id),inv:{rel:r.irel2||'',no:r.ino2||'',col:r.icol2||''},files:getF(r,true,'invs',id),upd:r.updated2,by:r.by2,sh:k})});
+ if(r.st2==='Done'&&shiftOk(c,k,r)&&!check({c,k:addm(k,1),in:true},{status:'Done',date:r.date2,tech:r.tech2}))out.push({m:addm(k,1),date:r.date2,tech:r.tech2,reps:getReps(r,true,id),inv:{rel:r.irel2||'',no:r.ino2||'',col:r.icol2||''},files:getF(r,true,'invs',id),upd:r.updated2,by:r.by2,sh:k});
+ if(r.st2==='Done'&&advOk(c,k,r)&&!check({c,k:r.date.slice(0,7),in:true},{status:'Done',date:r.date2,tech:r.tech2}))out.push({m:r.date.slice(0,7),date:r.date2,tech:r.tech2,reps:getReps(r,true,id),inv:{rel:r.irel2||'',no:r.ino2||'',col:r.icol2||''},files:getF(r,true,'invs',id),upd:r.updated2,by:r.by2,sh:k})});
  return out.sort((a,b)=>(b.date||'').localeCompare(a.date||''))}
 function dform(){const x=dEd,d=x.d,inp={};const L=(t,n)=>el('label',{class:'fl'},t,n);
  const fields=DF.map((f,i)=>{const e=el('input',{value:d[f]||''});inp[f]=e;return L(DC[i],e)});
@@ -803,7 +813,7 @@ async function exportXlsx(){if(!S||S.role!=='s')return;
  {name:'Site Surveys',title:'Site Surveys — معاينات مواقع',sub,cols:['#','Site name','Contact person','Requesting dept.','Requester name','Visit type','Request date','Requested by','Scheduled','Scheduled date','Survey done','Report files','Other notes','Last update'],
   rows:Object.keys(V).filter(k=>k.startsWith('OOC~')).sort().map(id=>{const r=V[id];return[+id.slice(4),r.site||'',r.cp||'',r.dept||'',r.req||'',r.vt==='Other'?(r.vto||'Other'):(r.vt||''),r.rdate||'',r.via==='Other'?(r.viao||'Other'):(r.via||''),r.sch||'',r.sdate||'',r.done||'',nm(getF(r,false,'reps',id)),r.notes||'',at(r.updated)+(r.by?' — '+r.by:'')]})}];
  const vs=sheets[2];KEYS.forEach(k=>rowsFor(k).forEach(w=>{if(w.lg&&!g(w).st)return;if(!w.lg&&state(w)==='MOVED'&&!w.in)return;const f=g(w),i=gi(w),ds=delState(i),r=V[w.id]||w.r,s=w.in?'2':'';
-  vs.rows.push([mlabel(k),w.c.cust,w.c.site,w.c.freq,w.lg?'Previous contract':w.em?'Emergency':w.in?'PM (shifted in)':'PM',f.st||'',f.date||'',f.tech||'',nm(getF(r,w.in,'reps',w.id)),ds==='CONFIRMED'?'Confirmed':ds==='REJECTED'?'Rejected':ds==='PENDING'?'Pending confirmation':'',i.del==='Yes'?(i.cf==='Yes'?'Yes':i.cf==='No'?'No':''):'',i.rel||'',i.no||'',i.rel==='OK'?(i.col||'PENDING'):'',nm(getF(r,w.in,'invs',w.id)),cstat(w.c),at(f.upd)+(f.by?' — '+f.by:'')])}));
+  vs.rows.push([mlabel(k),w.c.cust,w.c.site,w.c.freq,w.lg?'Previous contract':w.em?'Emergency':w.in?(w.adv?'PM (advanced)':'PM (shifted in)'):'PM',f.st||'',f.date||'',f.tech||'',nm(getF(r,w.in,'reps',w.id)),ds==='CONFIRMED'?'Confirmed':ds==='REJECTED'?'Rejected':ds==='PENDING'?'Pending confirmation':'',i.del==='Yes'?(i.cf==='Yes'?'Yes':i.cf==='No'?'No':''):'',i.rel||'',i.no||'',i.rel==='OK'?(i.col||'PENDING'):'',nm(getF(r,w.in,'invs',w.id)),cstat(w.c),at(f.upd)+(f.by?' — '+f.by:'')])}));
  dl('MPS_Maintenance_Report_'+td+'.xlsx',buildXlsx(sheets),'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
 
 document.body.append(el('datalist',{id:'techs'}));
