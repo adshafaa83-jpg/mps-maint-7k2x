@@ -197,6 +197,7 @@ function alarm(k){if(k<ALARM)return'';const s=k+'-01',e=eom(k);if(td>e)return'OV
 function cstat(c){if(c.hold)return'STOPPED';if(!c.end)return'';if(c.end<td)return'EXPIRED';const x=new Date(td);x.setMonth(x.getMonth()+EXPM);return x.toISOString().slice(0,10)>=c.end?'EXPIRING SOON':'ACTIVE'}
 function check(w,v,at){at=at||td;const k=w.k,f=FR[w.c.freq]||FR.Monthly,inM=d=>d&&d.slice(0,7)===k;
  if(v.status==='Advance'){if(w.in)return'ADVANCE REJECTED – this visit was already moved once and cannot be moved again';
+  if(k<=td.slice(0,7))return'ADVANCE REJECTED – only a FUTURE visit can be advanced; this visit belongs to '+mlabel(k)+(k===td.slice(0,7)?' (the current month)':' (already passed)');
   const al=advRange(w.c,k);if(!al.length)return'ADVANCE REJECTED – no earlier month is available'+(al.prev?': the previous visit of this contract is in '+mlabel(al.prev)+' (a visit can be advanced by 2 months at most, and never into or before the previous visit’s month)':' inside this contract');
   if(v.date){const e=v.date.slice(0,7);if(!al.includes(e))return'ADVANCE REJECTED – the date must be inside '+al.map(mlabel).join(' or ')+' (at most 2 months earlier, and after the previous visit’s month)'}}
  if(v.status==='Shift'){if(w.in)return'SHIFT REJECTED – this visit was already shifted once and cannot be shifted again';
@@ -276,7 +277,7 @@ const saveBar=()=>{const n=Object.keys(DR).length;if(!n)return el('span');
 addEventListener('beforeunload',e=>{if(Object.keys(DR).length){e.preventDefault();e.returnValue=''}});
 const lk=c=>U.c?c:el('span',{class:'lk',title:'Login to edit',onclick:async()=>{if(await unlock('r'))render()}},c,el('i'));
 function visitRow(w){const st=state(w),c=w.c,f=g(w),ex=isExp(c),bd=badOf(w),eng=!!S&&S.role!=='s',cs=cstat(c);
- const Ss=el('select',{},(w.lg?['','Done']:w.em?['','Done','Scheduled']:w.in?['','Done','Scheduled'].concat(w.adv?['Return']:[]):['','Done','Scheduled','Shift','Advance']).concat((g(w).st==='Postponed'||(DR[dk(w)]&&DR[dk(w)].v.status==='Postponed'))?['Postponed']:[])
+ const Ss=el('select',{},(w.lg?['','Done']:w.em?['','Done','Scheduled']:w.in?['','Done','Scheduled'].concat(w.adv?['Return']:[]):['','Done','Scheduled','Shift'].concat((w.k>td.slice(0,7)&&advRange(w.c,w.k).length)||g(w).st==='Advance'||(DR[dk(w)]&&DR[dk(w)].v.status==='Advance')?['Advance']:[])).concat((g(w).st==='Postponed'||(DR[dk(w)]&&DR[dk(w)].v.status==='Postponed'))?['Postponed']:[])
  .map(o=>el('option',{value:o},o===''?'— Not selected —':o==='Return'?'↩ Return to '+mlabel(w.from):o)));const dr=DR[dk(w)],dv=dr?dr.v:{status:f.st,date:f.date,tech:f.tech};Ss.value=dv.status;
  const Dd=el('input',{type:'date',value:dv.date}),Tt=(()=>{const names=engNames(),TS=[],wrap=el('div',{style:'display:flex;flex-direction:column;gap:4px;min-width:150px'});
  const mk=(val,first)=>{const to=['',...names];if(val&&!to.includes(val))to.push(val);const x=el('select',{},to.map(o=>el('option',{value:o},o||'— Not selected —')));x.value=val;x.disabled=!pcol('sched','tech')||!own(w)||ex||(eng&&first);x.onchange=()=>go();TS.push(x);wrap.append(x);return x};
